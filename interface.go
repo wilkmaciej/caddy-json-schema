@@ -163,6 +163,10 @@ func (f *Interface) populateStruct(t reflect.Type) {
 	if t.Kind() == reflect.Ptr {
 		t = t.Elem()
 	}
+	if t == reflect.TypeOf(caddy.Duration(0)) {
+		f.Type = "duration"
+		return
+	}
 	if t.Kind() != reflect.Struct {
 		f.Type = t.Kind().String()
 		return

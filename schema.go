@@ -52,6 +52,7 @@ type Schema struct {
 	description         string
 	markdownDescription string
 	nullable            bool
+	types               []string
 }
 
 func godocLink(pkg string) string {
@@ -114,6 +115,11 @@ func getType(typ string) string {
 }
 
 func (s *Schema) setType(typ string) {
+	if typ == "duration" {
+		s.Type = "number|string"
+		s.types = []string{"number", "string"}
+		return
+	}
 	s.Type = getType(typ)
 }
 
@@ -124,6 +130,15 @@ func (s *Schema) setRef(moduleID string) {
 // MarshalJSON allows to marshal Schema.Type as string or list
 func (s Schema) MarshalJSON() ([]byte, error) {
 	type Alias Schema
+	if len(s.types) > 0 {
+		return json.Marshal(struct {
+			Type []string `json:"type"`
+			Alias
+		}{
+			Type:  s.types,
+			Alias: Alias(s),
+		})
+	}
 	if s.nullable {
 		return json.Marshal(struct {
 			Type []string `json:"type"`

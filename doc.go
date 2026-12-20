@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/caddyserver/caddy/v2"
 )
@@ -63,7 +64,8 @@ func fetchAllDocumentedModules() error {
 			continue
 		}
 		if tmp.StatusCode != http.StatusOK {
-			return fmt.Errorf("unexpected status code %d from caddyserver.com", rootDocAPIResp.StatusCode)
+			fmt.Printf("skipping namespace %s: status code %d from caddyserver.com\n", namespace.Name, tmp.StatusCode)
+			continue
 		}
 
 		flatCaddyDocMap[namespace.Name] = &tmp
@@ -96,8 +98,16 @@ func fetchAllDocumentedModules() error {
 
 // fetchJSONModuleDocs fetches docs for all available modules.
 func fetchAllModuleDocs() error {
+	installed := map[string]struct{}{}
+	for _, m := range caddy.Modules() {
+		installed[m] = struct{}{}
+	}
+
 	for ns, doc := range flatCaddyDocMap {
 		if doc != nil {
+			continue
+		}
+		if _, ok := installed[ns]; !ok {
 			continue
 		}
 
@@ -148,7 +158,16 @@ func fetchConfigDoc(config string) ([]byte, error) {
 	}
 	log.Println("fetching", apiURL, "...")
 
-	resp, err := http.Get(apiURL)
+	timeout := 30 * time.Second
+	if v := os.Getenv("CADDY_JSON_SCHEMA_TIMEOUT"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d <= 0 {
+			return nil, fmt.Errorf("invalid CADDY_JSON_SCHEMA_TIMEOUT %q: must be a positive Go duration", v)
+		}
+		timeout = d
+	}
+	httpClient := &http.Client{Timeout: timeout}
+	resp, err := httpClient.Get(apiURL)
 	if err != nil {
 		return nil, err
 	}
